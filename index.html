@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Market Timings</title>
+
+<!-- PWA / iOS standalone app support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Markets">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1117">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" id="apple-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e1e4ed;
+    --muted: #8b8fa3;
+    --green: #00c48c;
+    --green-bg: rgba(0,196,140,.12);
+    --red: #ff5c5c;
+    --red-bg: rgba(255,92,92,.1);
+    --yellow: #ffb84d;
+    --yellow-bg: rgba(255,184,77,.1);
+    --blue: #5b9aff;
+    --blue-bg: rgba(91,154,255,.1);
+    --orange: #ff8c42;
+    --orange-bg: rgba(255,140,66,.12);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167,139,250,.12);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px;
+    padding-top: calc(24px + env(safe-area-inset-top));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    padding-left: calc(24px + env(safe-area-inset-left));
+    padding-right: calc(24px + env(safe-area-inset-right));
+    -webkit-text-size-adjust: 100%;
+  }
+  header { text-align:center; margin-bottom:24px; }
+  header h1 { font-size:1.4rem; font-weight:600; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
+  #clock { font-size:2.4rem; font-weight:700; margin:8px 0 4px; }
+  #date-line { color:var(--muted); font-size:.85rem; }
+
+  /* Alerts banner */
+  .alerts { max-width:1200px; margin:0 auto 20px; }
+  .alert-box {
+    display:flex; align-items:center; gap:12px;
+    background:var(--orange-bg); border:1px solid rgba(255,140,66,.3);
+    border-radius:10px; padding:12px 18px; margin-bottom:10px;
+    font-size:.82rem; color:var(--orange);
+  }
+  .alert-box.holiday { background:var(--red-bg); border-color:rgba(255,92,92,.25); color:var(--red); }
+  .alert-icon { font-size:1.2rem; flex-shrink:0; }
+
+  /* Exchange cards grid */
+  .grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr));
+    gap:20px; max-width:1200px; margin:0 auto;
+  }
+  .card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:24px; position:relative; overflow:hidden;
+  }
+  .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .exchange-name { font-size:1.1rem; font-weight:700; }
+  .exchange-flag { font-size:1.3rem; margin-right:8px; }
+  .status-badge {
+    font-size:.75rem; font-weight:600; padding:4px 12px;
+    border-radius:20px; text-transform:uppercase; letter-spacing:.5px;
+  }
+  .status-open { background:var(--green-bg); color:var(--green); }
+  .status-pre { background:var(--yellow-bg); color:var(--yellow); }
+  .status-after { background:var(--blue-bg); color:var(--blue); }
+  .status-closed { background:var(--red-bg); color:var(--red); }
+  .status-lunch { background:var(--yellow-bg); color:var(--yellow); }
+  .status-holiday { background:var(--red-bg); color:var(--red); }
+  .countdown { font-size:2rem; font-weight:700; margin:12px 0; }
+  .countdown-label { font-size:.8rem; color:var(--muted); margin-bottom:4px; }
+  .local-time {
+    font-size:.85rem; color:var(--muted); margin-top:12px;
+    padding-top:12px; border-top:1px solid var(--border);
+  }
+  .local-time span { color:var(--text); font-weight:600; }
+  .sessions { margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+  .session-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:.8rem; }
+  .session-label { color:var(--muted); }
+  .session-time { font-weight:600; }
+  .session-active { color:var(--green); }
+  .progress-bar { height:4px; background:var(--border); border-radius:2px; margin-top:14px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:2px; transition:width 1s linear; }
+  .fill-green { background:var(--green); }
+  .fill-yellow { background:var(--yellow); }
+  .fill-blue { background:var(--blue); }
+  .fill-red { background:var(--red); }
+  .weekend-note { text-align:center; color:var(--muted); font-size:.8rem; margin-top:6px; }
+  .holiday-note { text-align:center; color:var(--red); font-size:.8rem; margin-top:6px; }
+  .next-holiday { font-size:.78rem; color:var(--muted); margin-top:8px; }
+  .next-holiday span { color:var(--text); }
+
+  /* Overlap section */
+  .section-title {
+    max-width:1200px; margin:32px auto 14px; font-size:1rem;
+    font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:1px;
+  }
+  .overlap-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+    gap:14px; max-width:1200px; margin:0 auto;
+  }
+  .overlap-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:10px; padding:16px 20px; display:flex;
+    justify-content:space-between; align-items:center;
+  }
+  .overlap-exchanges { font-weight:600; font-size:.9rem; }
+  .overlap-time { font-size:.8rem; color:var(--muted); }
+  .overlap-time span { color:var(--text); font-weight:600; }
+  .overlap-active { border-color:rgba(0,196,140,.4); }
+  .overlap-active .overlap-time span { color:var(--green); }
+
+  /* Weekly schedule */
+  .week-table-wrap {
+    max-width:1200px; margin:0 auto; overflow-x:auto;
+  }
+  .week-table {
+    width:100%; border-collapse:collapse; font-size:.78rem;
+    background:var(--card); border-radius:12px; overflow:hidden;
+  }
+  .week-table th {
+    padding:10px 12px; text-align:left; color:var(--muted);
+    border-bottom:1px solid var(--border); font-weight:600;
+  }
+  .week-table td {
+    padding:8px 12px; border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .week-table tr:last-child td { border-bottom:none; }
+  .week-today { background:rgba(91,154,255,.08); }
+  .week-holiday { color:var(--red); font-style:italic; }
+  .week-session { color:var(--text); }
+  .week-day-name { font-weight:600; color:var(--text); min-width:90px; }
+
+  footer { text-align:center; margin-top:40px; color:var(--muted); font-size:.75rem; }
+
+  /* Tabs for bottom sections */
+  .tabs { max-width:1200px; margin:32px auto 0; }
+  .tab-buttons { display:flex; gap:8px; margin-bottom:16px; }
+  .tab-btn {
+    background:var(--card); border:1px solid var(--border); border-radius:8px;
+    padding:8px 18px; color:var(--muted); font-size:.82rem; font-weight:600;
+    cursor:pointer; font-family:inherit; transition:all .2s;
+  }
+  .tab-btn:hover { border-color:var(--blue); color:var(--blue); }
+  .tab-btn.active { background:var(--blue-bg); border-color:var(--blue); color:var(--blue); }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Market Timings Dashboard</h1>
+  <div id="clock"></div>
+  <div id="date-line"></div>
+</header>
+
+<div class="alerts" id="alerts"></div>
+<div class="grid" id="exchanges"></div>
+
+<div class="tabs">
+  <div class="tab-buttons">
+    <button class="tab-btn active" data-tab="overlaps">Overlap Windows</button>
+    <button class="tab-btn" data-tab="weekly">Weekly Schedule</button>
+    <button class="tab-btn" data-tab="holidays">Upcoming Holidays</button>
+  </div>
+  <div class="tab-content active" id="tab-overlaps"></div>
+  <div class="tab-content" id="tab-weekly"></div>
+  <div class="tab-content" id="tab-holidays"></div>
+</div>
+
+<footer>All times shown in Muscat (GMT+4) &mdash; Updates every second</footer>
+
+<script>
+const MUSCAT_TZ = 'Asia/Muscat';
+
+// ── Exchange definitions ────────────────────────────────────────────
+const EXCHANGES = [
+  {
+    id: 'nyse',
+    name: 'NYSE / NASDAQ',
+    flag: '\u{1F1FA}\u{1F1F8}',
+    timezone: 'America/New_York',
+    weekdays: [1,2,3,4,5],
+    hasDST: true,
+    sessions: [
+      { name: 'Pre-Market',  type: 'pre',   start:[4,0],  end:[9,30]  },
+      { name: 'Regular',     type: 'open',  start:[9,30], end:[16,0]  },
+      { name: 'After-Hours', type: 'after', start:[16,0], end:[20,0]  },
+    ]
+  },
+  {
+    id: 'asx',
+    name: 'ASX',
+    flag: '\u{1F1E6}\u{1F1FA}',
+    timezone: 'Australia/Sydney',
+    weekdays: [1,2,3,4,5],
+    hasDST: true,
+    sessions: [
+      { name: 'Pre-Open', type: 'pre',  start:[7,0],  end:[10,0] },
+      { name: 'Regular',  type: 'open', start:[10,0], end:[16,0] },
+    ]
+  },
+  {
+    id: 'idx',
+    name: 'IDX',
+    flag: '\u{1F1EE}\u{1F1E9}',
+    timezone: 'Asia/Jakarta',
+    weekdays: [1,2,3,4,5],
+    hasDST: false,
+    sessions: [
+      { name: 'Session 1',   type: 'open',  start:[9,0],   end:[11,30], friEnd:[11,0]  },
+      { name: 'Lunch Break', type: 'lunch', start:[11,30], end:[13,30], friStart:[11,0], friEnd:[14,0] },
+      { name: 'Session 2',   type: 'open',  start:[13,30], end:[15,0],  friStart:[14,0], friEnd:[15,0] },
+    ]
+  },
+];
+
+// ── Market holidays (2025-2026) ─────────────────────────────────────
+// Format: 'YYYY-MM-DD' → holiday name. Add/update as needed.
+const HOLIDAYS = {
+  nyse: {
+    '2025-01-01': "New Year's Day",
+    '2025-01-20': 'Martin Luther King Jr. Day',
+    '2025-02-17': "Presidents' Day",
+    '2025-04-18': 'Good Friday',
+    '2025-05-26': 'Memorial Day',
+    '2025-06-19': 'Juneteenth',
+    '2025-07-04': 'Independence Day',
+    '2025-09-01': 'Labor Day',
+    '2025-11-27': 'Thanksgiving Day',
+    '2025-12-25': 'Christmas Day',
+    '2026-01-01': "New Year's Day",
+    '2026-01-19': 'Martin Luther King Jr. Day',
+    '2026-02-16': "Presidents' Day",
+    '2026-04-03': 'Good Friday',
+    '2026-05-25': 'Memorial Day',
+    '2026-06-19': 'Juneteenth',
+    '2026-07-03': 'Independence Day (observed)',
+    '2026-09-07': 'Labor Day',
+    '2026-11-26': 'Thanksgiving Day',
+    '2026-12-25': 'Christmas Day',
+  },
+  asx: {
+    '2025-01-01': "New Year's Day",
+    '2025-01-27': 'Australia Day',
+    '2025-04-18': 'Good Friday',
+    '2025-04-21': 'Easter Monday',
+    '2025-04-25': 'ANZAC Day',
+    '2025-06-09': "Queen's Birthday",
+    '2025-12-25': 'Christmas Day',
+    '2025-12-26': 'Boxing Day',
+    '2026-01-01': "New Year's Day",
+    '2026-01-26': 'Australia Day',
+    '2026-04-03': 'Good Friday',
+    '2026-04-06': 'Easter Monday',
+    '2026-04-27': 'ANZAC Day (observed)',
+    '2026-06-08': "Queen's Birthday",
+    '2026-12-25': 'Christmas Day',
+    '2026-12-28': 'Boxing Day (observed)',
+  },
+  idx: {
+    '2025-01-01': "New Year's Day",
+    '2025-01-27': "Isra Mi'raj",
+    '2025-01-29': 'Chinese New Year',
+    '2025-03-28': 'Nyepi',
+    '2025-03-31': 'Eid al-Fitr',
+    '2025-04-01': 'Eid al-Fitr',
+    '2025-04-18': 'Good Friday',
+    '2025-05-01': 'Labour Day',
+    '2025-05-12': "Waisak",
+    '2025-05-29': 'Ascension of Christ',
+    '2025-06-06': 'Eid al-Adha',
+    '2025-06-27': 'Islamic New Year',
+    '2025-08-17': 'Independence Day',
+    '2025-09-05': "Prophet's Birthday",
+    '2025-12-25': 'Christmas Day',
+    '2026-01-01': "New Year's Day",
+    '2026-01-16': "Isra Mi'raj",
+    '2026-02-17': 'Chinese New Year',
+    '2026-03-17': 'Nyepi',
+    '2026-03-20': 'Eid al-Fitr',
+    '2026-03-21': 'Eid al-Fitr',
+    '2026-04-03': 'Good Friday',
+    '2026-05-01': 'Labour Day',
+    '2026-05-18': 'Ascension of Christ',
+    '2026-05-27': 'Eid al-Adha',
+    '2026-06-16': 'Islamic New Year',
+    '2026-08-17': 'Independence Day',
+    '2026-08-25': "Prophet's Birthday",
+    '2026-12-25': 'Christmas Day',
+  },
+};
+
+// ── DST transition dates ────────────────────────────────────────────
+// Approximate DST change dates to warn about
+const DST_CHANGES = [
+  { exchange: 'NYSE / NASDAQ', date: '2025-03-09', label: 'US clocks spring forward (EDT). NYSE opens 1h earlier Muscat time.', direction: 'spring' },
+  { exchange: 'NYSE / NASDAQ', date: '2025-11-02', label: 'US clocks fall back (EST). NYSE opens 1h later Muscat time.', direction: 'fall' },
+  { exchange: 'NYSE / NASDAQ', date: '2026-03-08', label: 'US clocks spring forward (EDT). NYSE opens 1h earlier Muscat time.', direction: 'spring' },
+  { exchange: 'NYSE / NASDAQ', date: '2026-11-01', label: 'US clocks fall back (EST). NYSE opens 1h later Muscat time.', direction: 'fall' },
+  { exchange: 'ASX', date: '2025-04-06', label: 'Australia clocks fall back (AEST). ASX opens 1h later Muscat time.', direction: 'fall' },
+  { exchange: 'ASX', date: '2025-10-05', label: 'Australia clocks spring forward (AEDT). ASX opens 1h earlier Muscat time.', direction: 'spring' },
+  { exchange: 'ASX', date: '2026-04-05', label: 'Australia clocks fall back (AEST). ASX opens 1h later Muscat time.', direction: 'fall' },
+  { exchange: 'ASX', date: '2026-10-04', label: 'Australia clocks spring forward (AEDT). ASX opens 1h earlier Muscat time.', direction: 'spring' },
+];
+
+// ── Utility functions ───────────────────────────────────────────────
+function nowInTZ(tz) {
+  return new Date(new Date().toLocaleString('en-US', { timeZone: tz }));
+}
+function toMinutes(h, m) { return h * 60 + m; }
+function getSessionStart(s, fri) { return (fri && s.friStart) ? s.friStart : s.start; }
+function getSessionEnd(s, fri) { return (fri && s.friEnd) ? s.friEnd : s.end; }
+function fmtTime12(h, m) {
+  return `${(h % 12) || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+function fmtCountdown(totalMin) {
+  if (totalMin < 0) totalMin = 0;
+  const h = Math.floor(totalMin / 60);
+  const m = Math.floor(totalMin % 60);
+  const s = Math.floor((totalMin * 60) % 60);
+  if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+  return `${m}m ${String(s).padStart(2,'0')}s`;
+}
+function dateToKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function muscatTimeFromExchange(tz, hours, mins) {
+  const now = new Date();
+  const exNow = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+  const target = new Date(exNow); target.setHours(hours, mins, 0, 0);
+  const diffMs = target - exNow;
+  const muscatNow = new Date(now.toLocaleString('en-US', { timeZone: MUSCAT_TZ }));
+  const mt = new Date(muscatNow.getTime() + diffMs);
+  return fmtTime12(mt.getHours(), mt.getMinutes());
+}
+
+function isHoliday(exchangeId, date) {
+  const key = dateToKey(date);
+  return HOLIDAYS[exchangeId] && HOLIDAYS[exchangeId][key] ? HOLIDAYS[exchangeId][key] : null;
+}
+
+function getNextHoliday(exchangeId) {
+  const today = dateToKey(nowInTZ(MUSCAT_TZ));
+  const hols = HOLIDAYS[exchangeId];
+  if (!hols) return null;
+  const upcoming = Object.keys(hols).filter(d => d >= today).sort();
+  if (upcoming.length === 0) return null;
+  return { date: upcoming[0], name: hols[upcoming[0]] };
+}
+
+// ── Exchange status logic ───────────────────────────────────────────
+function getExchangeStatus(exchange) {
+  const localNow = nowInTZ(exchange.timezone);
+  const dow = localNow.getDay();
+  const isFriday = dow === 5;
+  const nowMins = toMinutes(localNow.getHours(), localNow.getMinutes()) + localNow.getSeconds() / 60;
+  const isWeekday = exchange.weekdays.includes(dow);
+  const holidayName = isHoliday(exchange.id, localNow);
+
+  let currentSession = null, nextSession = null;
+  if (isWeekday && !holidayName) {
+    for (const s of exchange.sessions) {
+      const st = getSessionStart(s, isFriday), en = getSessionEnd(s, isFriday);
+      const startM = toMinutes(st[0], st[1]), endM = toMinutes(en[0], en[1]);
+      if (nowMins >= startM && nowMins < endM) { currentSession = { ...s, startM, endM, start:st, end:en }; break; }
+    }
+    for (const s of exchange.sessions) {
+      const st = getSessionStart(s, isFriday), en = getSessionEnd(s, isFriday);
+      const startM = toMinutes(st[0], st[1]), endM = toMinutes(en[0], en[1]);
+      if (startM > nowMins && !nextSession) { nextSession = { ...s, startM, endM, start:st, end:en }; break; }
+    }
+  }
+
+  let daysUntilOpen = 0;
+  if (!isWeekday || holidayName || (!currentSession && !nextSession)) {
+    for (let i = 1; i <= 7; i++) {
+      const checkDay = (dow + i) % 7;
+      if (exchange.weekdays.includes(checkDay)) {
+        const futureDate = new Date(localNow);
+        futureDate.setDate(futureDate.getDate() + i);
+        if (!isHoliday(exchange.id, futureDate)) { daysUntilOpen = i; break; }
+      }
+    }
+  }
+
+  return { localNow, dow, isFriday, nowMins, isWeekday, currentSession, nextSession, daysUntilOpen, holidayName };
+}
+
+// ── Render exchange card ────────────────────────────────────────────
+function renderExchange(exchange) {
+  const st = getExchangeStatus(exchange);
+  const { localNow, nowMins, isWeekday, currentSession, nextSession, daysUntilOpen, isFriday, holidayName } = st;
+  let statusClass, statusText, countdownText, countdownLabel, progressPct=0, fillClass='fill-green';
+  let extraNote = '';
+
+  if (holidayName) {
+    statusClass = 'status-holiday'; statusText = 'Holiday';
+    fillClass = 'fill-red'; progressPct = 0;
+    extraNote = `<div class="holiday-note">${holidayName}</div>`;
+    const firstSession = exchange.sessions[0];
+    const fs = getSessionStart(firstSession, false);
+    const minsToMidnight = 1440 - nowMins;
+    const totalMins = minsToMidnight + (daysUntilOpen - 1) * 1440 + toMinutes(fs[0], fs[1]);
+    countdownLabel = 'Opens in';
+    const dd = Math.floor(totalMins / 1440), hh = Math.floor((totalMins % 1440) / 60), mm = Math.floor(totalMins % 60);
+    countdownText = dd > 0 ? `${dd}d ${hh}h ${String(mm).padStart(2,'0')}m` : fmtCountdown(totalMins);
+  } else if (currentSession) {
+    const remaining = currentSession.endM - nowMins;
+    const elapsed = nowMins - currentSession.startM;
+    const total = currentSession.endM - currentSession.startM;
+    progressPct = Math.min(100, (elapsed / total) * 100);
+    if (currentSession.type === 'open') {
+      statusClass='status-open'; statusText='Open'; countdownLabel=`${currentSession.name} closes in`; countdownText=fmtCountdown(remaining); fillClass='fill-green';
+    } else if (currentSession.type === 'pre') {
+      statusClass='status-pre'; statusText='Pre-Market'; countdownLabel=`${currentSession.name} ends in`; countdownText=fmtCountdown(remaining); fillClass='fill-yellow';
+    } else if (currentSession.type === 'after') {
+      statusClass='status-after'; statusText='After-Hours'; countdownLabel=`${currentSession.name} ends in`; countdownText=fmtCountdown(remaining); fillClass='fill-blue';
+    } else if (currentSession.type === 'lunch') {
+      statusClass='status-lunch'; statusText='Lunch Break'; countdownLabel='Trading resumes in'; countdownText=fmtCountdown(remaining); fillClass='fill-yellow';
+    }
+  } else if (isWeekday && nextSession) {
+    statusClass='status-closed'; statusText='Closed'; fillClass='fill-red'; progressPct=0;
+    countdownLabel=`${nextSession.name} opens in`; countdownText=fmtCountdown(nextSession.startM - nowMins);
+  } else {
+    statusClass='status-closed'; statusText='Closed'; fillClass='fill-red'; progressPct=0;
+    if (daysUntilOpen > 0) {
+      const firstSession = exchange.sessions[0];
+      const fs = getSessionStart(firstSession, false);
+      const minsToMidnight = 1440 - nowMins;
+      const totalMins = minsToMidnight + (daysUntilOpen - 1) * 1440 + toMinutes(fs[0], fs[1]);
+      countdownLabel = `${firstSession.name} opens in`;
+      const dd = Math.floor(totalMins / 1440), hh = Math.floor((totalMins % 1440) / 60), mm = Math.floor(totalMins % 60);
+      countdownText = dd > 0 ? `${dd}d ${hh}h ${String(mm).padStart(2,'0')}m` : fmtCountdown(totalMins);
+      if (!isWeekday) extraNote = '<div class="weekend-note">Weekend</div>';
+    } else { countdownLabel='Next session'; countdownText='--:--'; }
+  }
+
+  let sessionRows = '';
+  for (const s of exchange.sessions) {
+    const sS = getSessionStart(s, isFriday), sE = getSessionEnd(s, isFriday);
+    const smStart = muscatTimeFromExchange(exchange.timezone, sS[0], sS[1]);
+    const smEnd = muscatTimeFromExchange(exchange.timezone, sE[0], sE[1]);
+    const isActive = currentSession && currentSession.name === s.name;
+    sessionRows += `<div class="session-row"><span class="session-label${isActive?' session-active':''}">${s.name}</span><span class="session-time${isActive?' session-active':''}">${smStart} — ${smEnd}</span></div>`;
+  }
+
+  const nextHol = getNextHoliday(exchange.id);
+  const nextHolHtml = nextHol ? `<div class="next-holiday">Next holiday: <span>${nextHol.name}</span> (${nextHol.date})</div>` : '';
+  const localTimeStr = localNow.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true });
+
+  return `<div class="card" id="card-${exchange.id}">
+    <div class="card-header"><div><span class="exchange-flag">${exchange.flag}</span><span class="exchange-name">${exchange.name}</span></div><span class="status-badge ${statusClass}">${statusText}</span></div>
+    <div class="countdown-label">${countdownLabel}</div>
+    <div class="countdown">${countdownText}</div>
+    <div class="progress-bar"><div class="progress-fill ${fillClass}" style="width:${progressPct}%"></div></div>
+    ${extraNote}
+    <div class="sessions"><div class="session-row"><span class="session-label" style="font-weight:600">Sessions (Muscat time)</span><span></span></div>${sessionRows}</div>
+    ${nextHolHtml}
+    <div class="local-time">Local exchange time: <span>${localTimeStr}</span></div>
+  </div>`;
+}
+
+// ── DST Alerts ──────────────────────────────────────────────────────
+function renderAlerts() {
+  const today = new Date();
+  const todayKey = dateToKey(nowInTZ(MUSCAT_TZ));
+  let html = '';
+
+  // DST alerts: show if within 14 days
+  for (const d of DST_CHANGES) {
+    const dDate = new Date(d.date + 'T00:00:00');
+    const diffDays = Math.ceil((dDate - today) / 86400000);
+    if (diffDays >= 0 && diffDays <= 14) {
+      const when = diffDays === 0 ? 'TODAY' : diffDays === 1 ? 'TOMORROW' : `in ${diffDays} days`;
+      html += `<div class="alert-box"><span class="alert-icon">&#9200;</span><span><strong>DST Change ${when} (${d.date})</strong> — ${d.label}</span></div>`;
+    }
+  }
+
+  // Holiday alerts: show if within 3 days
+  for (const ex of EXCHANGES) {
+    const hols = HOLIDAYS[ex.id];
+    if (!hols) continue;
+    for (const [hDate, hName] of Object.entries(hols)) {
+      const hd = new Date(hDate + 'T00:00:00');
+      const diffDays = Math.ceil((hd - today) / 86400000);
+      if (diffDays >= 0 && diffDays <= 3) {
+        const when = diffDays === 0 ? 'TODAY' : diffDays === 1 ? 'TOMORROW' : `in ${diffDays} days`;
+        html += `<div class="alert-box holiday"><span class="alert-icon">&#128197;</span><span><strong>${ex.flag} ${ex.name} closed ${when}</strong> — ${hName} (${hDate})</span></div>`;
+      }
+    }
+  }
+
+  document.getElementById('alerts').innerHTML = html;
+}
+
+// ── Overlap windows ─────────────────────────────────────────────────
+function getOverlaps() {
+  const results = [];
+  for (let i = 0; i < EXCHANGES.length; i++) {
+    for (let j = i + 1; j < EXCHANGES.length; j++) {
+      const a = EXCHANGES[i], b = EXCHANGES[j];
+      // Get regular/open sessions for both and find overlaps in Muscat time
+      const aSessions = a.sessions.filter(s => s.type === 'open');
+      const bSessions = b.sessions.filter(s => s.type === 'open');
+      for (const as of aSessions) {
+        for (const bs of bSessions) {
+          const aStartMuscat = muscatMins(a.timezone, as.start[0], as.start[1]);
+          const aEndMuscat = muscatMins(a.timezone, as.end[0], as.end[1]);
+          const bStartMuscat = muscatMins(b.timezone, bs.start[0], bs.start[1]);
+          const bEndMuscat = muscatMins(b.timezone, bs.end[0], bs.end[1]);
+          const overlapStart = Math.max(aStartMuscat, bStartMuscat);
+          const overlapEnd = Math.min(aEndMuscat, bEndMuscat);
+          if (overlapEnd > overlapStart) {
+            const nowMuscat = nowInTZ(MUSCAT_TZ);
+            const nowM = toMinutes(nowMuscat.getHours(), nowMuscat.getMinutes());
+            const isNowOverlap = nowM >= overlapStart && nowM < overlapEnd;
+            results.push({
+              exchanges: `${a.flag} ${a.name}  &  ${b.flag} ${b.name}`,
+              sessionsLabel: `${as.name} / ${bs.name}`,
+              start: fmtTime12(Math.floor(overlapStart / 60), overlapStart % 60),
+              end: fmtTime12(Math.floor(overlapEnd / 60), overlapEnd % 60),
+              durationMins: overlapEnd - overlapStart,
+              active: isNowOverlap,
+            });
+          }
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function muscatMins(tz, h, m) {
+  const now = new Date();
+  const exNow = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+  const target = new Date(exNow); target.setHours(h, m, 0, 0);
+  const diffMs = target - exNow;
+  const muscatNow = new Date(now.toLocaleString('en-US', { timeZone: MUSCAT_TZ }));
+  const mt = new Date(muscatNow.getTime() + diffMs);
+  return toMinutes(mt.getHours(), mt.getMinutes());
+}
+
+function renderOverlaps() {
+  const overlaps = getOverlaps();
+  if (overlaps.length === 0) {
+    document.getElementById('tab-overlaps').innerHTML = '<div style="color:var(--muted);font-size:.85rem;padding:16px;">No regular-session overlaps between your exchanges (they trade in different time windows).</div>';
+    return;
+  }
+  let html = '<div class="overlap-grid">';
+  for (const o of overlaps) {
+    html += `<div class="overlap-card${o.active?' overlap-active':''}">
+      <div><div class="overlap-exchanges">${o.exchanges}</div><div style="font-size:.75rem;color:var(--muted);margin-top:2px;">${o.sessionsLabel}</div></div>
+      <div class="overlap-time"><span>${o.start} — ${o.end}</span><div style="font-size:.72rem;margin-top:2px;">${Math.floor(o.durationMins/60)}h ${o.durationMins%60}m overlap</div>${o.active?'<div style="color:var(--green);font-size:.72rem;font-weight:600;margin-top:2px;">ACTIVE NOW</div>':''}</div>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('tab-overlaps').innerHTML = html;
+}
+
+// ── Weekly schedule ─────────────────────────────────────────────────
+function renderWeekly() {
+  const muscatNow = nowInTZ(MUSCAT_TZ);
+  const todayDow = muscatNow.getDay();
+  // Start from Monday of current week
+  const monday = new Date(muscatNow);
+  monday.setDate(muscatNow.getDate() - ((todayDow + 6) % 7));
+
+  const dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  let html = '<div class="week-table-wrap"><table class="week-table"><thead><tr><th>Day</th>';
+  for (const ex of EXCHANGES) html += `<th>${ex.flag} ${ex.name}</th>`;
+  html += '</tr></thead><tbody>';
+
+  for (let d = 0; d < 7; d++) {
+    const day = new Date(monday);
+    day.setDate(monday.getDate() + d);
+    const dayKey = dateToKey(day);
+    const dow = day.getDay();
+    const isToday = dateToKey(muscatNow) === dayKey;
+    html += `<tr class="${isToday ? 'week-today' : ''}"><td class="week-day-name">${dayNames[d]}${isToday?' *':''}<br><span style="font-size:.7rem;color:var(--muted);font-weight:400;">${dayKey}</span></td>`;
+
+    for (const ex of EXCHANGES) {
+      const hol = HOLIDAYS[ex.id] && HOLIDAYS[ex.id][dayKey];
+      if (hol) {
+        html += `<td class="week-holiday">${hol}</td>`;
+      } else if (!ex.weekdays.includes(dow)) {
+        html += `<td style="color:var(--muted);">Closed</td>`;
+      } else {
+        const isFri = dow === 5;
+        let cellParts = [];
+        for (const s of ex.sessions) {
+          if (s.type === 'lunch') continue;
+          const sS = getSessionStart(s, isFri), sE = getSessionEnd(s, isFri);
+          const sm = muscatTimeFromExchange(ex.timezone, sS[0], sS[1]);
+          const em = muscatTimeFromExchange(ex.timezone, sE[0], sE[1]);
+          cellParts.push(`<span style="color:var(--muted);font-size:.72rem;">${s.name}:</span> ${sm}–${em}`);
+        }
+        html += `<td class="week-session">${cellParts.join('<br>')}</td>`;
+      }
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table></div>';
+  document.getElementById('tab-weekly').innerHTML = html;
+}
+
+// ── Upcoming holidays list ──────────────────────────────────────────
+function renderHolidayList() {
+  const todayKey = dateToKey(nowInTZ(MUSCAT_TZ));
+  let allHols = [];
+  for (const ex of EXCHANGES) {
+    const hols = HOLIDAYS[ex.id];
+    if (!hols) continue;
+    for (const [d, name] of Object.entries(hols)) {
+      if (d >= todayKey) allHols.push({ date: d, name, exchange: ex.name, flag: ex.flag, id: ex.id });
+    }
+  }
+  allHols.sort((a, b) => a.date.localeCompare(b.date));
+  // Show next 20
+  allHols = allHols.slice(0, 20);
+
+  let html = '<div class="week-table-wrap"><table class="week-table"><thead><tr><th>Date</th><th>Day</th><th>Exchange</th><th>Holiday</th></tr></thead><tbody>';
+  for (const h of allHols) {
+    const d = new Date(h.date + 'T12:00:00');
+    const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+    html += `<tr><td>${h.date}</td><td>${dayName}</td><td>${h.flag} ${h.exchange}</td><td>${h.name}</td></tr>`;
+  }
+  html += '</tbody></table></div>';
+  document.getElementById('tab-holidays').innerHTML = html;
+}
+
+// ── Tab switching ───────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Main update loop ────────────────────────────────────────────────
+function updateAll() {
+  const muscatNow = nowInTZ(MUSCAT_TZ);
+  document.getElementById('clock').textContent = muscatNow.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true });
+  document.getElementById('date-line').textContent = muscatNow.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('exchanges').innerHTML = EXCHANGES.map(renderExchange).join('');
+  renderAlerts();
+  renderOverlaps();
+}
+
+updateAll();
+renderWeekly();
+renderHolidayList();
+setInterval(updateAll, 1000);
+// Refresh weekly/holidays every 5 minutes
+setInterval(() => { renderWeekly(); renderHolidayList(); }, 300000);
+</script>
+</body>
+</html>
