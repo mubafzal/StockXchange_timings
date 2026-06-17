@@ -188,7 +188,7 @@
   <div class="tab-content" id="tab-holidays"></div>
 </div>
 
-<footer>All times shown in Muscat (GMT+4) &mdash; Updates every second</footer>
+<footer>All times shown in Muscat (GMT+4) &mdash; Updates every second<br><span id="data-status" style="font-size:.72rem;"></span></footer>
 
 <script>
 const MUSCAT_TZ = 'Asia/Muscat';
@@ -200,6 +200,7 @@ const EXCHANGES = [
     name: 'NYSE / NASDAQ',
     flag: '\u{1F1FA}\u{1F1F8}',
     timezone: 'America/New_York',
+    country: 'US',
     weekdays: [1,2,3,4,5],
     hasDST: true,
     sessions: [
@@ -213,6 +214,7 @@ const EXCHANGES = [
     name: 'ASX',
     flag: '\u{1F1E6}\u{1F1FA}',
     timezone: 'Australia/Sydney',
+    country: 'AU',
     weekdays: [1,2,3,4,5],
     hasDST: true,
     sessions: [
@@ -225,6 +227,7 @@ const EXCHANGES = [
     name: 'IDX',
     flag: '\u{1F1EE}\u{1F1E9}',
     timezone: 'Asia/Jakarta',
+    country: 'ID',
     weekdays: [1,2,3,4,5],
     hasDST: false,
     sessions: [
@@ -235,9 +238,11 @@ const EXCHANGES = [
   },
 ];
 
-// ── Market holidays (2025-2026) ─────────────────────────────────────
-// Format: 'YYYY-MM-DD' → holiday name. Add/update as needed.
-const HOLIDAYS = {
+// ── Curated market holidays (authoritative baseline) ────────────────
+// Hand-verified exchange closures. The live `HOLIDAYS` object (built below)
+// merges these with data auto-fetched from a public holiday API.
+// Curated entries always win; the API only fills in dates/years not listed here.
+const CURATED_HOLIDAYS = {
   nyse: {
     '2025-01-01': "New Year's Day",
     '2025-01-20': 'Martin Luther King Jr. Day',
@@ -311,18 +316,155 @@ const HOLIDAYS = {
   },
 };
 
-// ── DST transition dates ────────────────────────────────────────────
-// Approximate DST change dates to warn about
-const DST_CHANGES = [
-  { exchange: 'NYSE / NASDAQ', date: '2025-03-09', label: 'US clocks spring forward (EDT). NYSE opens 1h earlier Muscat time.', direction: 'spring' },
-  { exchange: 'NYSE / NASDAQ', date: '2025-11-02', label: 'US clocks fall back (EST). NYSE opens 1h later Muscat time.', direction: 'fall' },
-  { exchange: 'NYSE / NASDAQ', date: '2026-03-08', label: 'US clocks spring forward (EDT). NYSE opens 1h earlier Muscat time.', direction: 'spring' },
-  { exchange: 'NYSE / NASDAQ', date: '2026-11-01', label: 'US clocks fall back (EST). NYSE opens 1h later Muscat time.', direction: 'fall' },
-  { exchange: 'ASX', date: '2025-04-06', label: 'Australia clocks fall back (AEST). ASX opens 1h later Muscat time.', direction: 'fall' },
-  { exchange: 'ASX', date: '2025-10-05', label: 'Australia clocks spring forward (AEDT). ASX opens 1h earlier Muscat time.', direction: 'spring' },
-  { exchange: 'ASX', date: '2026-04-05', label: 'Australia clocks fall back (AEST). ASX opens 1h later Muscat time.', direction: 'fall' },
-  { exchange: 'ASX', date: '2026-10-04', label: 'Australia clocks spring forward (AEDT). ASX opens 1h earlier Muscat time.', direction: 'spring' },
-];
+// Live holiday data: starts as a copy of the curated baseline, then gets
+// extended in place by cached + freshly fetched API data (see initHolidays).
+let HOLIDAYS = JSON.parse(JSON.stringify(CURATED_HOLIDAYS));
+
+// ── Auto-updating holidays (public holiday API) ─────────────────────
+// Source: Nager.Date (https://date.nager.at) — free, no key, CORS-enabled.
+// Public holiday feeds list ALL national/regional holidays, so each exchange
+// has a rule that keeps only the days it actually closes for.
+const HOLIDAY_API = (year, country) => `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`;
+const HOLIDAY_CACHE_KEY = 'mt_holiday_cache_v1';
+const HOLIDAY_TTL_MS = 3 * 86400000; // re-check at most every 3 days
+
+const HOLIDAY_RULES = {
+  // NYSE/NASDAQ: subset of US federal holidays + Good Friday. Excludes
+  // Columbus Day & Veterans Day (markets stay open) via the keyword list.
+  US: {
+    keywords: ["new year", "martin luther king", "presidents", "washington's birthday",
+               "good friday", "memorial", "juneteenth", "independence day",
+               "labor day", "thanksgiving", "christmas"],
+    accept: (h) => h.types && h.types.includes('Public'),
+  },
+  // ASX trades on the NSW calendar: keep national days + NSW-specific ones.
+  AU: {
+    keywords: ["new year", "australia day", "good friday", "easter monday", "anzac",
+               "king's birthday", "queen's birthday", "christmas", "boxing", "st. stephen"],
+    accept: (h) => h.types && h.types.includes('Public') &&
+                   (h.global === true || (h.counties || []).includes('AU-NSW')),
+  },
+  // IDX closes on all national public holidays. NOTE: the API does not yet
+  // publish Indonesia's lunar/Islamic holidays for future years, so those are
+  // covered only by the curated baseline above.
+  ID: {
+    keywords: null, // accept every national public holiday
+    accept: (h) => h.types && h.types.includes('Public') && h.global === true,
+  },
+};
+
+function holidayPasses(country, h) {
+  const rule = HOLIDAY_RULES[country];
+  if (!rule || !rule.accept(h)) return false;
+  if (!rule.keywords) return true;
+  const n = (h.name || '').toLowerCase();
+  return rule.keywords.some(k => n.includes(k));
+}
+
+// Rebuild HOLIDAYS = curated baseline with API data layered underneath
+// (curated always wins on a given date).
+function applyHolidayData(apiData) {
+  const merged = JSON.parse(JSON.stringify(CURATED_HOLIDAYS));
+  for (const ex of EXCHANGES) {
+    const ad = apiData[ex.id];
+    if (!ad) continue;
+    if (!merged[ex.id]) merged[ex.id] = {};
+    for (const [date, name] of Object.entries(ad)) {
+      if (!merged[ex.id][date]) merged[ex.id][date] = name;
+    }
+  }
+  HOLIDAYS = merged;
+}
+
+async function refreshHolidays() {
+  const muscatNow = nowInTZ(MUSCAT_TZ);
+  const y = muscatNow.getFullYear();
+  const years = [y, y + 1, y + 2];
+  const apiData = {};
+  let gotAny = false;
+  for (const ex of EXCHANGES) {
+    apiData[ex.id] = {};
+    for (const yr of years) {
+      try {
+        const res = await fetch(HOLIDAY_API(yr, ex.country));
+        if (!res.ok) continue;
+        const list = await res.json();
+        for (const h of list) {
+          if (!holidayPasses(ex.country, h)) continue;
+          if (!apiData[ex.id][h.date]) apiData[ex.id][h.date] = h.localName || h.name;
+        }
+        gotAny = true;
+      } catch (e) { /* network/CORS hiccup — keep curated + cached data */ }
+    }
+  }
+  if (gotAny) {
+    applyHolidayData(apiData);
+    try {
+      localStorage.setItem(HOLIDAY_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), years, data: apiData }));
+    } catch (e) { /* private mode / quota — fine, just won't cache */ }
+    setDataStatus(Date.now(), false);
+    updateAll(); renderWeekly(); renderHolidayList();
+  } else {
+    setDataStatus(null, true);
+  }
+}
+
+function initHolidays() {
+  let cache = null;
+  try { cache = JSON.parse(localStorage.getItem(HOLIDAY_CACHE_KEY) || 'null'); } catch (e) {}
+  const y = nowInTZ(MUSCAT_TZ).getFullYear();
+  if (cache && cache.data) {
+    applyHolidayData(cache.data);  // instant: works offline / before fetch returns
+    setDataStatus(cache.fetchedAt, false);
+  }
+  const fresh = cache && cache.fetchedAt &&
+                (Date.now() - cache.fetchedAt < HOLIDAY_TTL_MS) &&
+                cache.years && cache.years.includes(y) && cache.years.includes(y + 1);
+  if (!fresh) refreshHolidays();  // background refresh / first-ever load
+}
+
+function setDataStatus(ts, failed) {
+  const el = document.getElementById('data-status');
+  if (!el) return;
+  if (failed) { el.textContent = 'Live holiday update unavailable — showing built-in calendar.'; return; }
+  if (!ts) { el.textContent = ''; return; }
+  const d = new Date(ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  el.textContent = `Holidays auto-updated ${d} · source: Nager.Date + built-in calendar`;
+}
+
+// ── DST transitions (computed live from the IANA time zone DB) ──────
+// The open/close math already uses IANA zones, so session times are always
+// DST-correct. This just finds upcoming clock-change dates for the banner,
+// by scanning the next year for changes in each zone's UTC offset.
+function tzOffsetMinutes(tz, date) {
+  const utc = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const loc = new Date(date.toLocaleString('en-US', { timeZone: tz }));
+  return Math.round((loc - utc) / 60000);
+}
+function computeDstChanges() {
+  const out = [];
+  const base = new Date(); base.setHours(12, 0, 0, 0);
+  for (const ex of EXCHANGES) {
+    if (!ex.hasDST) continue;
+    let prev = tzOffsetMinutes(ex.timezone, base);
+    for (let i = 1; i <= 366; i++) {
+      const d = new Date(base.getTime() + i * 86400000);
+      const off = tzOffsetMinutes(ex.timezone, d);
+      if (off !== prev) {
+        const spring = off > prev; // exchange moved its clocks forward
+        out.push({
+          exchange: ex.name,
+          date: dateToKey(d),
+          direction: spring ? 'spring' : 'fall',
+          label: `${ex.name} clocks ${spring ? 'spring forward' : 'fall back'} — opens 1h ${spring ? 'earlier' : 'later'} in Muscat time.`,
+        });
+        prev = off;
+      }
+    }
+  }
+  return out;
+}
+let DST_CHANGES = computeDstChanges();
 
 // ── Utility functions ───────────────────────────────────────────────
 function nowInTZ(tz) {
@@ -672,9 +814,12 @@ function updateAll() {
 updateAll();
 renderWeekly();
 renderHolidayList();
+initHolidays();              // load cached holidays + fetch/refresh from API
 setInterval(updateAll, 1000);
-// Refresh weekly/holidays every 5 minutes
-setInterval(() => { renderWeekly(); renderHolidayList(); }, 300000);
+// Refresh weekly/holidays + recompute DST transitions every 5 minutes
+setInterval(() => { DST_CHANGES = computeDstChanges(); renderWeekly(); renderHolidayList(); }, 300000);
+// Re-check the holiday API roughly once a day for long-running tabs
+setInterval(refreshHolidays, 24 * 3600000);
 </script>
 </body>
 </html>
