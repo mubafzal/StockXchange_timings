@@ -1,7 +1,7 @@
 {
   "name": "Market Timings Dashboard",
   "short_name": "Markets",
-  "description": "Live stock exchange timings for US, Australia & Indonesia",
+  "description": "Live stock exchange timings for US, Australia, Indonesia & South Korea",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f1117",

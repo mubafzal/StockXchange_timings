@@ -236,6 +236,20 @@ const EXCHANGES = [
       { name: 'Session 2',   type: 'open',  start:[13,30], end:[15,0],  friStart:[14,0], friEnd:[15,0] },
     ]
   },
+  {
+    id: 'kospi',
+    name: 'KOSPI',
+    flag: '\u{1F1F0}\u{1F1F7}',
+    timezone: 'Asia/Seoul',
+    country: 'KR',
+    weekdays: [1,2,3,4,5],
+    hasDST: false,
+    sessions: [
+      { name: 'Pre-Market',  type: 'pre',   start:[7,0],  end:[8,0]   },
+      { name: 'Regular',     type: 'open',  start:[9,0],  end:[15,30] },
+      { name: 'After-Hours', type: 'after', start:[16,0], end:[20,0]  },
+    ]
+  },
 ];
 
 // ── Curated market holidays (authoritative baseline) ────────────────
@@ -314,6 +328,41 @@ const CURATED_HOLIDAYS = {
     '2026-08-25': "Prophet's Birthday",
     '2026-12-25': 'Christmas Day',
   },
+  kospi: {
+    '2025-01-01': "New Year's Day",
+    '2025-01-27': 'Temporary Public Holiday',
+    '2025-01-28': 'Seollal (Lunar New Year)',
+    '2025-01-29': 'Seollal (Lunar New Year)',
+    '2025-01-30': 'Seollal (Lunar New Year)',
+    '2025-03-03': 'Independence Movement Day (observed)',
+    '2025-05-01': 'Labor Day',
+    '2025-05-05': "Children's Day / Buddha's Birthday",
+    '2025-05-06': "Buddha's Birthday (observed)",
+    '2025-06-06': 'Memorial Day',
+    '2025-08-15': 'Liberation Day',
+    '2025-10-03': 'National Foundation Day',
+    '2025-10-05': 'Chuseok Holiday',
+    '2025-10-06': 'Chuseok (Harvest Festival)',
+    '2025-10-07': 'Chuseok Holiday',
+    '2025-10-08': 'Chuseok (observed)',
+    '2025-10-09': 'Hangul Day',
+    '2025-12-25': 'Christmas Day',
+    '2026-01-01': "New Year's Day",
+    '2026-02-16': 'Seollal Holiday',
+    '2026-02-17': 'Seollal (Lunar New Year)',
+    '2026-02-18': 'Seollal Holiday',
+    '2026-03-02': 'Independence Movement Day (observed)',
+    '2026-05-01': 'Labor Day',
+    '2026-05-05': "Children's Day",
+    '2026-05-25': "Buddha's Birthday (observed)",
+    '2026-08-17': 'Liberation Day (observed)',
+    '2026-09-24': 'Chuseok Holiday',
+    '2026-09-25': 'Chuseok (Harvest Festival)',
+    '2026-09-26': 'Chuseok Holiday',
+    '2026-10-05': 'National Foundation Day (observed)',
+    '2026-10-09': 'Hangul Day',
+    '2026-12-25': 'Christmas Day',
+  },
 };
 
 // Live holiday data: starts as a copy of the curated baseline, then gets
@@ -349,6 +398,12 @@ const HOLIDAY_RULES = {
   // covered only by the curated baseline above.
   ID: {
     keywords: null, // accept every national public holiday
+    accept: (h) => h.types && h.types.includes('Public') && h.global === true,
+  },
+  // KRX closes for every national public holiday (incl. Labor Day, which
+  // Nager.Date tags as a national holiday in South Korea).
+  KR: {
+    keywords: null,
     accept: (h) => h.types && h.types.includes('Public') && h.global === true,
   },
 };
