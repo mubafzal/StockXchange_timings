@@ -223,6 +223,20 @@ const EXCHANGES = [
     ]
   },
   {
+    id: 'tse',
+    name: 'TSE (Tokyo)',
+    flag: '\u{1F1EF}\u{1F1F5}',
+    timezone: 'Asia/Tokyo',
+    country: 'JP',
+    weekdays: [1,2,3,4,5],
+    hasDST: false,
+    sessions: [
+      { name: 'Morning (Zenba)',   type: 'open',  start:[9,0],   end:[11,30] },
+      { name: 'Lunch Break',       type: 'lunch', start:[11,30], end:[12,30] },
+      { name: 'Afternoon (Goba)',  type: 'open',  start:[12,30], end:[15,30] },
+    ]
+  },
+  {
     id: 'kospi',
     name: 'KOSPI (KRX)',
     flag: '\u{1F1F0}\u{1F1F7}',
@@ -296,6 +310,45 @@ const CURATED_HOLIDAYS = {
     '2026-06-08': "Queen's Birthday",
     '2026-12-25': 'Christmas Day',
     '2026-12-28': 'Boxing Day (observed)',
+  },
+  tse: {
+    '2025-01-01': "New Year's Day",
+    '2025-01-02': 'Year-End/New-Year Closure',
+    '2025-01-03': 'Year-End/New-Year Closure',
+    '2025-01-13': 'Coming of Age Day',
+    '2025-02-11': 'National Foundation Day',
+    '2025-02-24': "Emperor's Birthday (observed)",
+    '2025-03-20': 'Vernal Equinox Day',
+    '2025-04-29': 'Showa Day',
+    '2025-05-05': "Children's Day",
+    '2025-05-06': 'Constitution Memorial Day (observed)',
+    '2025-07-21': 'Marine Day',
+    '2025-08-11': 'Mountain Day',
+    '2025-09-15': 'Respect for the Aged Day',
+    '2025-09-23': 'Autumnal Equinox Day',
+    '2025-10-13': 'Sports Day',
+    '2025-11-03': 'Culture Day',
+    '2025-11-24': 'Labour Thanksgiving Day (observed)',
+    '2025-12-31': 'Year-End Closure',
+    '2026-01-01': "New Year's Day",
+    '2026-01-02': 'Year-End/New-Year Closure',
+    '2026-01-12': 'Coming of Age Day',
+    '2026-02-11': 'National Foundation Day',
+    '2026-02-23': "Emperor's Birthday",
+    '2026-03-20': 'Vernal Equinox Day',
+    '2026-04-29': 'Showa Day',
+    '2026-05-04': 'Greenery Day',
+    '2026-05-05': "Children's Day",
+    '2026-05-06': 'Constitution Memorial Day (observed)',
+    '2026-07-20': 'Marine Day',
+    '2026-08-11': 'Mountain Day',
+    '2026-09-21': 'Respect for the Aged Day',
+    '2026-09-22': "Citizens' Holiday",
+    '2026-09-23': 'Autumnal Equinox Day',
+    '2026-10-12': 'Sports Day',
+    '2026-11-03': 'Culture Day',
+    '2026-11-23': 'Labour Thanksgiving Day',
+    '2026-12-31': 'Year-End Closure',
   },
   kospi: {
     '2025-01-01': "New Year's Day",
@@ -395,6 +448,13 @@ const HOLIDAY_RULES = {
                "king's birthday", "queen's birthday", "christmas", "boxing", "st. stephen"],
     accept: (h) => h.types && h.types.includes('Public') &&
                    (h.global === true || (h.counties || []).includes('AU-NSW')),
+  },
+  // TSE closes on every Japanese national holiday (incl. substitute days and
+  // "citizens' holidays"). The Dec 31 – Jan 3 year-end break is an exchange
+  // closure rather than a public holiday, so it comes from the curated list.
+  JP: {
+    keywords: null, // accept every national public holiday
+    accept: (h) => h.types && h.types.includes('Public') && h.global === true,
   },
   // KRX closes on every national public holiday (incl. the lunar Seollal /
   // Chuseok runs and their substitute days). Election days and the year-end
