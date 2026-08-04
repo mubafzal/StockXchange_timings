@@ -245,7 +245,9 @@ const EXCHANGES = [
     weekdays: [1,2,3,4,5],
     hasDST: false,
     sessions: [
-      { name: 'Pre-Market',  type: 'pre',   start:[8,30],  end:[9,0]  },
+      // Off-hours trading opens 07:30 (at the previous close); the pre-opening
+      // call auction runs inside that window from 08:30 to the 09:00 open.
+      { name: 'Pre-Market',  type: 'pre',   start:[7,30],  end:[9,0]  },
       { name: 'Regular',     type: 'open',  start:[9,0],   end:[15,30] },
       { name: 'After-Hours', type: 'after', start:[15,40], end:[18,0] },
     ]
